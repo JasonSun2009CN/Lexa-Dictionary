@@ -114,6 +114,8 @@ src-tauri/           Tauri 2 桌面壳
 public/              PWA manifest、Service Worker、图标
 ```
 
+参与开发（包括 AI agent）前请先读 [`AGENT.md`](./AGENT.md)：里面有必须先确认的事项、文档同步要求、词典兼容性验证清单和发布约定。
+
 ## 发布
 
 推送 `v` 开头的 tag 会自动触发 GitHub Actions，构建 macOS 通用包（Apple Silicon + Intel）并创建 Release：
