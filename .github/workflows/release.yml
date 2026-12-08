@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: Build macOS universal release
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Keep the app version in sync with the tag (v1.2.3 -> 1.2.3).
+      - name: Sync version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("fs");
+            const file = "src-tauri/tauri.conf.json";
+            const config = JSON.parse(fs.readFileSync(file, "utf8"));
+            config.version = process.argv[1];
+            fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
+          ' "$VERSION"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Lexa ${{ github.ref_name }}"
+          releaseBody: |
+            ### Lexa ${{ github.ref_name }}
+
+            macOS universal build for Apple Silicon and Intel.
+
+            1. Download the `.dmg` below.
+            2. Open it and drag **Lexa** into **Applications**.
+            3. Launch Lexa from Spotlight or Launchpad.
+
+            > This build is not notarized by Apple. If macOS says it cannot verify
+            > the developer, right-click the app and choose **Open**, or run:
+            >
+            > ```bash
+            > xattr -dr com.apple.quarantine /Applications/Lexa.app
+            > ```
+
+            Changes: see the commit history for this tag.
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin

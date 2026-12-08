@@ -58,6 +58,15 @@ npm run tauri build   # 打包 .app / .dmg
 
 打包产物位于 `src-tauri/target/release/bundle/`。
 
+安装到本机后，聚焦搜索（Spotlight）里输入 `Lexa` 即可打开：
+
+```bash
+ditto src-tauri/target/release/bundle/macos/Lexa.app /Applications/Lexa.app
+open -a Lexa
+```
+
+> 本地自行构建的版本没有隔离属性，可以直接运行。从 GitHub 下载的版本未做 Apple 公证，首次打开若被拦截，请右键选择“打开”，或执行 `xattr -dr com.apple.quarantine /Applications/Lexa.app`。
+
 ## 导入 mdx
 
 1. 打开「词库」。
@@ -104,6 +113,17 @@ src/
 src-tauri/           Tauri 2 桌面壳
 public/              PWA manifest、Service Worker、图标
 ```
+
+## 发布
+
+推送 `v` 开头的 tag 会自动触发 GitHub Actions，构建 macOS 通用包（Apple Silicon + Intel）并创建 Release：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+工作流位于 `.github/workflows/release.yml`，版本号会从 tag 自动同步到 `src-tauri/tauri.conf.json`，产物是可直接分发的 `.dmg`。
 
 ## 已知限制与路线图
 
