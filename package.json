@@ -1,0 +1,39 @@
+{
+  "name": "lexa-dictionary",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Lexa — a light, free, offline-first dictionary inspired by Eudic.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
+    "dompurify": "^3.2.6",
+    "idb": "^8.0.2",
+    "lucide-react": "^0.468.0",
+    "lzo1x": "^1.0.1",
+    "pako": "^2.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/pako": "^2.0.3",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "lzo": false
+  }
+}
