@@ -125,6 +125,8 @@ git push origin v0.1.0
 
 工作流位于 `.github/workflows/release.yml`，版本号会从 tag 自动同步到 `src-tauri/tauri.conf.json`，产物是可直接分发的 `.dmg`。
 
+> 未配置 Apple Developer 证书时，CI 产物不会公证。首次打开被 macOS 拦截时，右键选择“打开”，或执行 `xattr -dr com.apple.quarantine /Applications/Lexa.app`。
+
 ## 已知限制与路线图
 
 - [ ] mdd 资源包（内嵌图片 / 音频）。目前会忽略 mdd，缺失的发音图标会回退到系统 TTS，缺失的图片会被隐藏。
