@@ -1,3 +1,19 @@
+/** Plain text for dictionary descriptions, which often contain full HTML. */
+export function stripHtml(html: string) {
+  if (!html) return "";
+  if (typeof DOMParser === "undefined") {
+    return html
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style,script").forEach((node) => node.remove());
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+}
+
 export function formatBytes(bytes: number) {
   if (!bytes) return "—";
   const units = ["B", "KB", "MB", "GB"];

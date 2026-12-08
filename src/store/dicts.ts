@@ -11,6 +11,7 @@ import {
   saveDictionaryIndex,
 } from "../lib/db";
 import { mdx } from "../lib/mdx/client";
+import { stripHtml } from "../lib/format";
 import { useLibraryStore } from "./library";
 import type { DictEntryResult, DictMeta } from "../types";
 
@@ -228,10 +229,13 @@ export const useDictStore = create<DictState>((set, get) => ({
         update({ phase: "写入本地存储", progress: 96 });
         await saveDictionaryFile(id, buffer);
         await saveDictionaryIndex({ id, headwords: result.headwords, offsets: result.offsets });
+        const rawTitle = result.meta.title?.trim() || "";
+        const title =
+          rawTitle && !/^title\s*\(no html code allowed\)$/i.test(rawTitle) ? rawTitle : "";
         const meta: DictMeta = {
           id,
-          name: result.meta.title?.trim() || file.name.replace(/\.mdx$/i, ""),
-          description: result.meta.description,
+          name: title || file.name.replace(/\.mdx$/i, ""),
+          description: stripHtml(result.meta.description || ""),
           fileName: file.name,
           fileSize: file.size,
           entryCount: result.entryCount,

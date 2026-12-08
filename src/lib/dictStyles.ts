@@ -128,4 +128,133 @@ mark, .highlight, .search-highlight {
   border-radius: 2px;
   padding: 0 1px;
 }
+
+/* ---- Compatibility for imported dictionaries ------------------------- */
+
+/* Oxford 9 / MDict use XML-ish custom tags that have no browser defaults. */
+h-g, top-g, sn-gs, sn-g, sn-blk, sn-blk-nolist, x-gs, x-g-blk,
+x, def, deft, infl, pos-g, pos-blk,
+label-g-blk, idm-gs, idm-gs-blk,
+idm-blk, idm-g, vp-gs, vp-g, v-gs, v-g-blk, eb-blk, eb, cf-blk, cl-blk,
+gram-blk, gram-g, res-g, shcut-blk, subentry-g, unbox, wx,
+exp, dis-g, rx-g, boxblock, o10, adt, undt, unxt, unboxt {
+  display: block;
+}
+/* Cross-references can sit inside a running definition ("a line or row;
+   to form a queue / line") or form their own synonym block. */
+xr-gs { display: inline; }
+xr-gs[xt="syn"] { display: block; margin-top: 0.25em; }
+xr-g-blk, xr-g, xh-blk, gl-blk, xrhead, xrlabel { display: inline; }
+top-g { margin-bottom: 0.25em; }
+h {
+  display: block;
+  font-size: 1.7em;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0 0 0.15em;
+  letter-spacing: -0.01em;
+}
+def { margin: 0.18em 0; }
+deft { margin-top: 0.1em; }
+chn { color: var(--rd-accent); }
+x {
+  color: var(--rd-muted);
+  margin: 0.22em 0 0.22em 0.15em;
+}
+x-gs { margin-top: 0.35em; }
+xr-gs { color: var(--rd-muted); }
+xh { font-weight: 600; }
+infl { color: var(--rd-muted); font-size: 0.92em; }
+subj { font-style: italic; color: var(--rd-muted); }
+boxtag {
+  display: inline-block;
+  background: var(--rd-soft);
+  border-radius: 3px;
+  padding: 0 0.3em;
+  font-size: 0.76em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rd-muted);
+}
+pron-gs { display: block; }
+pron-g, phon-blk { display: inline; }
+pron-g-blk { display: block; }
+pron-g-blk > br:first-child { display: none; }
+phon { color: var(--rd-muted); font-family: "Iowan Old Style", "Palatino Linotype", "Songti SC", Georgia, serif; }
+audio-gb, audio-us, audio-gbs-liju, audio-uss-liju {
+  color: var(--rd-link);
+  cursor: pointer;
+}
+
+/* Oxford 10 */
+.webtop { margin-bottom: 0.3em; }
+.entry > .top-container { margin-bottom: 0.2em; }
+.variants { color: var(--rd-muted); font-size: 0.92em; }
+.labels { color: var(--rd-muted); }
+.phons_br, .phons_n_am { display: inline-block; margin-right: 0.6em; }
+.sound { text-decoration: none; }
+.senses_multiple { padding-inline-start: 1.2em; }
+/* "jump to other results" is a mobile-only helper in the original skin. */
+.link-right { display: none; }
+
+/* Empty custom blocks add blank lines; empty sound links need an icon
+   because their original background image lives in the missing .mdd pack. */
+infl:empty, o10:empty, audio:empty, undt:empty, unxt:empty, unboxt:empty {
+  display: none;
+}
+a[data-href^="sound://"]:empty::after,
+a[data-href^="snd://"]:empty::after,
+a[href^="sound://"]:empty::after,
+a[href^="snd://"]:empty::after {
+  content: "🔊";
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+a[data-href^="sound://"],
+a[data-href^="snd://"] {
+  cursor: pointer;
+}
+
+/* Collins COBUILD */
+.C1_color_bar { display: none; }
+.C1_word_header { margin-bottom: 0.35em; }
+.C1_word_header_word {
+  font-size: 1.5em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.C1_explanation_item { margin: 0.7em 0; }
+.C1_explanation_box { line-height: 1.75; }
+.C1_item_number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: var(--rd-soft);
+  color: var(--rd-muted);
+  font-size: 0.72em;
+  font-weight: 700;
+  margin-inline-end: 0.4em;
+  vertical-align: 0.1em;
+}
+.C1_item_number a { color: inherit; }
+.C1_explanation_label {
+  color: var(--rd-accent);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.C1_text_blue { color: var(--rd-accent); }
+.C1_inline_word { font-weight: 600; }
+.C1_word_gram { color: var(--rd-muted); font-size: 0.85em; }
+.C1_sentence_en { color: var(--rd-muted); }
+.C1_vExplain_s { color: var(--rd-muted); font-size: 0.9em; }
+
+/* Redirect target that only exists in another dictionary. */
+.dict-link-missing {
+  background: var(--rd-soft);
+  border-radius: 6px;
+  padding: 0.5em 0.7em;
+}
 `;

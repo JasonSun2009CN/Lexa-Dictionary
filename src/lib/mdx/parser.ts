@@ -83,8 +83,11 @@ function mdxDecrypt(block: Uint8Array): Uint8Array {
   let previous = 0x36;
   for (let i = 8; i < block.length; i++) {
     const b = block[i];
+    // The rolling XOR index is relative to the encrypted payload (bytes
+    // after the 8-byte compression header), not the whole block.
+    const j = i - 8;
     let t = ((b >> 4) | (b << 4)) & 0xff;
-    t = t ^ previous ^ (i & 0xff) ^ key[(i - 8) % key.length];
+    t = t ^ previous ^ (j & 0xff) ^ key[j % key.length];
     previous = b;
     out[i] = t;
   }
@@ -341,8 +344,18 @@ export class MdxParser {
         } else {
           while (end < raw.length && raw[end] !== 0) end++;
         }
-        const word = this.decoder.decode(raw.subarray(p, end)).trim();
+        let word = this.decoder
+          .decode(raw.subarray(p, end))
+          .replace(/^\uFEFF/, "")
+          .trim();
         p = end + (utf16 ? 2 : 1);
+        // A few dictionaries ship a BOM-only / empty key but keep the real
+        // headword at the start of the record (e.g. Collins "zygote").
+        if (!word) {
+          const prefix = this.readDefinitionByOffset(offset, offset + 240);
+          const recovered = prefix.match(/^([^\r\n<]{1,64})\r?\n/);
+          if (recovered) word = recovered[1].trim();
+        }
         headwords.push(word);
         offsets.push(offset);
       }
@@ -388,13 +401,36 @@ export class MdxParser {
 
   /** Read a single definition by its global record offset. */
   readDefinitionByOffset(offset: number, nextOffset: number): string {
-    const blockId = this.findRecordBlock(offset);
-    if (blockId < 0) return "";
-    const info = this.recordBlockInfos[blockId];
-    const data = this.readRecordBlock(blockId);
-    const from = offset - info.decompAccumulator;
-    const to = Math.min(nextOffset - info.decompAccumulator, data.length);
-    return this.decoder.decode(data.subarray(from, to));
+    if (nextOffset <= offset) return "";
+    const startBlock = this.findRecordBlock(offset);
+    if (startBlock < 0) return "";
+    const endBlock = Math.max(startBlock, this.findRecordBlock(nextOffset - 1));
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (let b = startBlock; b <= endBlock; b++) {
+      const info = this.recordBlockInfos[b];
+      const data = this.readRecordBlock(b);
+      const from = b === startBlock ? offset - info.decompAccumulator : 0;
+      const to =
+        b === endBlock
+          ? Math.min(nextOffset - info.decompAccumulator, data.length)
+          : data.length;
+      if (to > from) {
+        const chunk = data.subarray(from, to);
+        chunks.push(chunk);
+        total += chunk.length;
+      }
+    }
+    if (chunks.length === 1) return this.decoder.decode(chunks[0]);
+    // A record can straddle two record blocks. Join the bytes before decoding
+    // so multi-byte UTF-8 characters at the seam stay intact.
+    const merged = new Uint8Array(total);
+    let p = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, p);
+      p += chunk.length;
+    }
+    return this.decoder.decode(merged);
   }
 
   private findRecordBlock(offset: number) {

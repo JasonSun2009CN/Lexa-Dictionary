@@ -210,6 +210,7 @@ export function ReviewView() {
                 <EntryShadow
                   html={results[0].definition}
                   dictId={results[0].dictId}
+                  headword={results[0].headword}
                   stylesheet={results[0].stylesheet}
                   onWord={(w) => search(w)}
                 />

@@ -12,7 +12,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useDictStore } from "../store/dicts";
-import { formatBytes } from "../lib/format";
+import { formatBytes, stripHtml } from "../lib/format";
 import { useUiStore } from "../store/ui";
 
 export function DictionariesView() {
@@ -30,6 +30,11 @@ export function DictionariesView() {
     const arr = [...files];
     const mdx = arr.filter((f) => /\.mdx$/i.test(f.name));
     const mdd = arr.filter((f) => /\.mdd$/i.test(f.name));
+    const eudb = arr.filter((f) => /\.eudb$/i.test(f.name));
+    if (eudb.length && !mdx.length) {
+      toast("暂不支持欧路 .eudb 数据库，请导入对应的 .mdx 词库", "error");
+      return;
+    }
     if (mdd.length && !mdx.length) {
       toast("mdd 是发音/图片资源包，目前只支持导入 mdx 主词库", "error");
       return;
@@ -38,6 +43,7 @@ export function DictionariesView() {
       toast("请选择 .mdx 格式的词库文件", "error");
       return;
     }
+    if (eudb.length) toast("已忽略 .eudb 文件（请使用 .mdx 词库）", "info");
     if (mdd.length) toast("已忽略 mdd 资源包（暂不支持内嵌图片/音频）", "info");
     await importFiles(mdx);
   };
@@ -59,7 +65,7 @@ export function DictionariesView() {
           <input
             ref={inputRef}
             type="file"
-            accept=".mdx,.mdd"
+            accept=".mdx,.mdd,.eudb"
             multiple
             hidden
             onChange={(e) => {
@@ -131,7 +137,7 @@ export function DictionariesView() {
                 {dict.builtin && <span className="source-tag">内置</span>}
                 {loading[dict.id] && <span className="dict-loading">载入中…</span>}
               </div>
-              <div className="dict-desc">{dict.description || dict.fileName}</div>
+              <div className="dict-desc">{stripHtml(dict.description || "") || dict.fileName}</div>
               <div className="dict-meta">
                 <span>{dict.entryCount.toLocaleString()} 词条</span>
                 {!dict.builtin && <span>{formatBytes(dict.fileSize)}</span>}
@@ -171,7 +177,8 @@ export function DictionariesView() {
             <div className="info-title">关于 mdx / mdd</div>
             <p>
               mdx 是主词库，包含单词与释义；mdd 是配套的图片、发音资源包。当前版本读取 mdx
-              的完整 HTML 释义，并按词典原有样式排版。mdd 资源解析将在后续版本支持。
+              的完整 HTML 释义，并自动适配常见词典的自定义标签、跳转与重定向。mdd
+              资源解析将在后续版本支持，缺失的发音会用系统语音替代。
             </p>
           </div>
         </div>
@@ -206,7 +213,9 @@ export function DictionariesView() {
           <div>
             <div className="info-title">兼容性</div>
             <p>
-              支持 MDict 1.x / 2.0 的 mdx，包含 zlib、LZO 压缩与常见加密词头。若某本词库无法导入，欢迎反馈文件名与引擎版本。
+              支持 MDict 1.x / 2.0 的 mdx，包含 zlib、LZO 压缩与加密词头（Encrypted=1/2）。已适配
+              Oxford、Collins、Merriam-Webster 等常见词库的自定义标签、@@@LINK 重定向与 entry:// /
+              bword:// / sound:// 链接。若某本词库仍无法导入，欢迎反馈文件名与引擎版本。
             </p>
           </div>
         </div>

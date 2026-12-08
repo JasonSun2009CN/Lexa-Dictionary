@@ -77,32 +77,58 @@ function nextOffsetAfter(offsets: number[] | Uint32Array, offset: number) {
   return ans;
 }
 
-function lookup(dict: LoadedDict, word: string) {
+function findIndex(dict: LoadedDict, word: string) {
   const key = normalizeKey(word, dict.caseSensitive);
-  let idx = dict.keyToIndex.get(key);
-  if (idx === undefined) {
-    // Fallback: try the exact headword (covers keys whose punctuation was stripped).
-    idx = dict.lower.indexOf(word.toLowerCase());
-    if (idx < 0) return null;
-  }
+  const idx = dict.keyToIndex.get(key);
+  if (idx !== undefined) return idx;
+  // Fallback: exact headword, covers keys whose punctuation was stripped.
+  const lower = word.toLowerCase();
+  const exact = dict.lower.indexOf(lower);
+  if (exact >= 0) return exact;
+  return -1;
+}
+
+function readEntry(dict: LoadedDict, idx: number) {
   const offset = Number(dict.offsets[idx]);
   const nextIdx = nextOffsetAfter(dict.offsets, offset);
   const next = nextIdx < dict.offsets.length ? Number(dict.offsets[nextIdx]) : dict.totalSize;
-  let definition = dict.parser.readDefinitionByOffset(offset, next);
+  return dict.parser.readDefinitionByOffset(offset, next);
+}
+
+function escapeHTML(text: string) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function lookup(dict: LoadedDict, word: string) {
+  let idx = findIndex(dict, word);
+  if (idx < 0) return null;
+  let definition = readEntry(dict, idx);
   let headword = dict.headwords[idx];
   let hops = 0;
   while (definition && /^\s*@@@LINK=/i.test(definition) && hops < 8) {
-    const target = definition.replace(/^\s*@@@LINK=/i, "").replace(/\r?\n[\s\S]*$/, "").trim();
+    const target = definition
+      .replace(/^\s*@@@LINK=/i, "")
+      .replace(/\r?\n[\s\S]*$/, "")
+      .replace(/[\u0000-\u001F]/g, "")
+      .trim()
+      .replace(/^(?:entry:\/\/)+/i, "");
     if (!target) break;
-    const nidx = dict.keyToIndex.get(normalizeKey(target, dict.caseSensitive));
-    if (nidx === undefined) break;
+    const nidx = findIndex(dict, target);
+    if (nidx < 0) {
+      // Redirect points outside this dictionary. Keep a clickable link so the
+      // user can search the other installed dictionaries instead of seeing
+      // the raw "@@@LINK=" marker.
+      definition = `<div class="dict-link-missing">参见 <a href="entry://${encodeURIComponent(
+        target,
+      )}">${escapeHTML(target)}</a></div>`;
+      break;
+    }
     headword = dict.headwords[nidx];
-    const o = Number(dict.offsets[nidx]);
-    const n = nextOffsetAfter(dict.offsets, o);
-    definition = dict.parser.readDefinitionByOffset(
-      o,
-      n < dict.offsets.length ? Number(dict.offsets[n]) : dict.totalSize,
-    );
+    definition = readEntry(dict, nidx);
     hops++;
   }
   return {
@@ -155,10 +181,11 @@ function search(
   for (const dict of list) {
     let count = 0;
     for (let i = 0; i < dict.headwords.length && count < limit * 3; i++) {
+      const word = dict.headwords[i];
+      if (!word || !word.trim()) continue;
       const lower = dict.lower[i];
       const hit = mode === "contains" ? lower.includes(q) : lower.startsWith(q);
       if (!hit) continue;
-      const word = dict.headwords[i];
       const dedupe = word.toLowerCase();
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
@@ -172,6 +199,7 @@ function search(
     for (const dict of list) {
       for (let i = 0; i < dict.headwords.length; i++) {
         const word = dict.headwords[i];
+        if (!word || !word.trim()) continue;
         const dedupe = word.toLowerCase();
         if (seen.has(dedupe)) continue;
         if (Math.abs(word.length - q.length) > max) continue;

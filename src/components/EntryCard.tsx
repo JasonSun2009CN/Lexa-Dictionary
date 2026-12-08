@@ -100,6 +100,7 @@ export function EntryCard({ result, index, collapsible = true }: Props) {
           <EntryShadow
             html={result.definition}
             dictId={result.dictId}
+            headword={headword}
             stylesheet={result.stylesheet}
             onWord={(next) => search(next)}
           />
