@@ -2,8 +2,11 @@ import { useRef, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileArchive,
   FolderOpen,
+  GripVertical,
   HardDrive,
   Info,
   Library,
@@ -22,9 +25,34 @@ export function DictionariesView() {
   const importFiles = useDictStore((s) => s.importFiles);
   const toggle = useDictStore((s) => s.toggle);
   const remove = useDictStore((s) => s.remove);
+  const reorder = useDictStore((s) => s.reorder);
+  const move = useDictStore((s) => s.move);
   const toast = useUiStore((s) => s.toast);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; after: boolean } | null>(null);
+  // Drag events can fire before React flushes the state updates from
+  // dragstart/dragover, so the hot path reads these refs instead.
+  const dragIdRef = useRef<string | null>(null);
+  const dropHintRef = useRef<{ id: string; after: boolean } | null>(null);
+  const importedIds = dicts.filter((d) => !d.builtin).map((d) => d.id);
+
+  const endDrag = () => {
+    dragIdRef.current = null;
+    dropHintRef.current = null;
+    setDragId(null);
+    setDropHint(null);
+  };
+
+  const commitDrop = (sourceId: string, targetId: string, after: boolean) => {
+    if (sourceId === targetId) return;
+    const ids = importedIds.filter((id) => id !== sourceId);
+    const at = ids.indexOf(targetId);
+    if (at < 0) return;
+    ids.splice(after ? at + 1 : at, 0, sourceId);
+    reorder(ids);
+  };
 
   const handleFiles = async (files: FileList | File[]) => {
     const arr = [...files];
@@ -122,50 +150,150 @@ export function DictionariesView() {
 
       <div className="dict-section-head">
         <h2>已安装</h2>
-        <span>{dicts.length} 本</span>
+        <span>{dicts.length} 本 · 顺序决定查词结果的排列</span>
       </div>
 
-      <div className="dict-list">
-        {dicts.map((dict) => (
-          <div className={`dict-row ${dict.enabled ? "" : "disabled"}`} key={dict.id}>
-            <div className={`dict-cover ${dict.builtin ? "builtin" : ""}`}>
-              {dict.builtin ? <BookOpen size={18} /> : <Library size={18} />}
-            </div>
-            <div className="dict-info">
-              <div className="dict-name-line">
-                <span className="dict-name">{dict.name}</span>
-                {dict.builtin && <span className="source-tag">内置</span>}
-                {loading[dict.id] && <span className="dict-loading">载入中…</span>}
+      <div
+        className="dict-list"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          // Drops between rows are not a reorder; swallow them so the browser
+          // does not treat the drag as a file/text drop.
+          e.preventDefault();
+          endDrag();
+        }}
+      >
+        {dicts.map((dict) => {
+          const importedIndex = dict.builtin ? -1 : importedIds.indexOf(dict.id);
+          const canMoveUp = importedIndex > 0;
+          const canMoveDown = importedIndex >= 0 && importedIndex < importedIds.length - 1;
+          const classes = ["dict-row"];
+          if (!dict.enabled) classes.push("disabled");
+          if (dragId === dict.id) classes.push("dragging");
+          if (dropHint?.id === dict.id) classes.push(dropHint.after ? "drop-after" : "drop-before");
+          return (
+            <div
+              className={classes.join(" ")}
+              key={dict.id}
+              onDragOver={(e) => {
+                if (dict.builtin || !dragIdRef.current || dragIdRef.current === dict.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const rect = e.currentTarget.getBoundingClientRect();
+                const after = e.clientY > rect.top + rect.height / 2;
+                if (dropHintRef.current?.id === dict.id && dropHintRef.current.after === after) return;
+                const hint = { id: dict.id, after };
+                dropHintRef.current = hint;
+                setDropHint(hint);
+              }}
+              onDragLeave={(e) => {
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                if (dropHintRef.current?.id === dict.id) {
+                  dropHintRef.current = null;
+                  setDropHint(null);
+                }
+              }}
+              onDrop={(e) => {
+                if (dict.builtin) return;
+                e.preventDefault();
+                const sourceId = e.dataTransfer.getData("text/plain") || dragIdRef.current;
+                const hint = dropHintRef.current;
+                endDrag();
+                if (sourceId && hint) commitDrop(sourceId, dict.id, hint.after);
+              }}
+            >
+              <span className="dict-grip-slot">
+                {!dict.builtin && (
+                  <button
+                    type="button"
+                    className="dict-grip"
+                    title="拖动调整顺序，或聚焦后按 ↑ / ↓"
+                    aria-label={`调整「${dict.name}」的顺序`}
+                    draggable
+                    onDragStart={(e) => {
+                      dragIdRef.current = dict.id;
+                      setDragId(dict.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", dict.id);
+                    }}
+                    onDragEnd={endDrag}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        move(dict.id, -1);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        move(dict.id, 1);
+                      }
+                    }}
+                  >
+                    <GripVertical size={15} />
+                  </button>
+                )}
+              </span>
+              <div className={`dict-cover ${dict.builtin ? "builtin" : ""}`}>
+                {dict.builtin ? <BookOpen size={18} /> : <Library size={18} />}
               </div>
-              <div className="dict-desc">{stripHtml(dict.description || "") || dict.fileName}</div>
-              <div className="dict-meta">
-                <span>{dict.entryCount.toLocaleString()} 词条</span>
-                {!dict.builtin && <span>{formatBytes(dict.fileSize)}</span>}
-                {!dict.builtin && <span>{dict.fileName}</span>}
+              <div className="dict-info">
+                <div className="dict-name-line">
+                  <span className="dict-name">{dict.name}</span>
+                  {dict.builtin && <span className="source-tag">内置</span>}
+                  {loading[dict.id] && <span className="dict-loading">载入中…</span>}
+                </div>
+                <div className="dict-desc">{stripHtml(dict.description || "") || dict.fileName}</div>
+                <div className="dict-meta">
+                  <span>{dict.entryCount.toLocaleString()} 词条</span>
+                  {!dict.builtin && <span>{formatBytes(dict.fileSize)}</span>}
+                  {!dict.builtin && <span>{dict.fileName}</span>}
+                </div>
               </div>
+              {!dict.builtin && (
+                <div className="dict-move">
+                  <button
+                    type="button"
+                    className="plain-icon"
+                    title="上移"
+                    aria-label={`上移「${dict.name}」`}
+                    disabled={!canMoveUp}
+                    onClick={() => move(dict.id, -1)}
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="plain-icon"
+                    title="下移"
+                    aria-label={`下移「${dict.name}」`}
+                    disabled={!canMoveDown}
+                    onClick={() => move(dict.id, 1)}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                </div>
+              )}
+              {!dict.builtin && (
+                <button
+                  className="plain-icon danger dict-delete"
+                  title="删除词库"
+                  onClick={() => {
+                    if (window.confirm(`删除「${dict.name}」？本地的释义文件也会一起删除。`)) {
+                      remove(dict.id);
+                      toast("词库已删除", "info");
+                    }
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+              <Switch
+                checked={dict.enabled}
+                disabled={!!dict.builtin}
+                onChange={() => toggle(dict.id)}
+                label={`启用 ${dict.name}`}
+              />
             </div>
-            {!dict.builtin && (
-              <button
-                className="plain-icon danger dict-delete"
-                title="删除词库"
-                onClick={() => {
-                  if (window.confirm(`删除「${dict.name}」？本地的释义文件也会一起删除。`)) {
-                    remove(dict.id);
-                    toast("词库已删除", "info");
-                  }
-                }}
-              >
-                <Trash2 size={15} />
-              </button>
-            )}
-            <Switch
-              checked={dict.enabled}
-              disabled={!!dict.builtin}
-              onChange={() => toggle(dict.id)}
-              label={`启用 ${dict.name}`}
-            />
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="info-grid">

@@ -36,6 +36,8 @@ interface DictState {
   importFiles: (files: File[]) => Promise<void>;
   toggle: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  reorder: (ids: string[]) => Promise<void>;
+  move: (id: string, delta: number) => Promise<void>;
   setJobs: (jobs: ImportJob[]) => void;
 }
 
@@ -52,6 +54,15 @@ const builtinMeta: DictMeta = {
   order: -1,
   accent: "#b7462a",
 };
+
+/**
+ * Imported dictionaries get compact 0-based order values, so a freshly
+ * imported dictionary always lands after the ones already installed.
+ */
+function nextOrder(dicts: DictMeta[]) {
+  const orders = dicts.filter((d) => !d.builtin).map((d) => d.order);
+  return orders.length ? Math.max(...orders) + 1 : 0;
+}
 
 export const useDictStore = create<DictState>((set, get) => ({
   dicts: [],
@@ -241,7 +252,7 @@ export const useDictStore = create<DictState>((set, get) => ({
           entryCount: result.entryCount,
           enabled: true,
           importedAt: Date.now(),
-          order: Date.now(),
+          order: nextOrder(get().dicts),
         };
         await putDictionary(meta);
         set((s) => ({
@@ -292,6 +303,56 @@ export const useDictStore = create<DictState>((set, get) => ({
       delete loaded[id];
       return { dicts: s.dicts.filter((d) => d.id !== id), loaded };
     });
+  },
+
+  /**
+   * Reorder imported dictionaries. `ids` is the full list of imported
+   * dictionaries in the wanted order; unknown ids are ignored and missing
+   * ones keep their relative position at the end. The built-in dictionary is
+   * pinned first because it is the fallback when nothing else matches.
+   */
+  async reorder(ids) {
+    const current = get().dicts;
+    const imported = current.filter((d) => !d.builtin);
+    if (imported.length < 2) return;
+    const pending = new Map(imported.map((d) => [d.id, d]));
+    const ordered: DictMeta[] = [];
+    for (const id of ids) {
+      const dict = pending.get(id);
+      if (!dict) continue;
+      pending.delete(id);
+      ordered.push(dict);
+    }
+    ordered.push(...pending.values());
+
+    const changed: DictMeta[] = [];
+    const updated = ordered.map((dict, index) => {
+      if (dict.order === index) return dict;
+      const next = { ...dict, order: index };
+      changed.push(next);
+      return next;
+    });
+
+    const builtins = current.filter((d) => d.builtin);
+    set({ dicts: [...builtins, ...updated] });
+    if (!changed.length) return;
+    try {
+      await Promise.all(changed.map((dict) => putDictionary(dict)));
+    } catch {
+      // Keep the in-memory order; it will be persisted on the next change.
+    }
+  },
+
+  async move(id, delta) {
+    const imported = get().dicts.filter((d) => !d.builtin);
+    const from = imported.findIndex((d) => d.id === id);
+    if (from < 0) return;
+    const to = Math.min(Math.max(from + delta, 0), imported.length - 1);
+    if (to === from) return;
+    const ids = imported.map((d) => d.id);
+    ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    await get().reorder(ids);
   },
 
   setJobs(jobs) {

@@ -176,7 +176,12 @@ function search(
   if (!q) return [];
   const results: { dictId: string; word: string; score: number }[] = [];
   const seen = new Set<string>();
-  const list = [...dicts.values()].filter((d) => !dictIds || dictIds.includes(d.id));
+  // Respect the order the user chose for their dictionaries: the first
+  // dictionary that offers a word owns the suggestion.
+  const rank = new Map((dictIds ?? []).map((id, index) => [id, index]));
+  const list = [...dicts.values()]
+    .filter((d) => !dictIds || rank.has(d.id))
+    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
 
   for (const dict of list) {
     let count = 0;

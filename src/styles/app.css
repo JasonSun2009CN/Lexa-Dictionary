@@ -1626,6 +1626,7 @@
   gap: 7px;
 }
 .dict-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -1640,6 +1641,83 @@
 }
 .dict-row.disabled {
   opacity: 0.62;
+}
+.dict-row.dragging {
+  opacity: 0.45;
+}
+.dict-row.drop-before::before,
+.dict-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.dict-row.drop-before::before {
+  top: -5px;
+}
+.dict-row.drop-after::after {
+  bottom: -5px;
+}
+.dict-grip-slot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  margin-left: -6px;
+}
+.dict-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 34px;
+  border-radius: 6px;
+  color: var(--faint);
+  cursor: grab;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+.dict-grip:hover,
+.dict-grip:focus-visible {
+  color: var(--ink);
+  background: var(--surface-2);
+  outline: none;
+}
+.dict-grip:active {
+  cursor: grabbing;
+}
+.dict-move {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.dict-move .plain-icon {
+  width: 22px;
+  height: 19px;
+}
+.dict-move .plain-icon:disabled {
+  opacity: 0.28;
+  background: none;
+}
+.dict-row:hover .dict-move,
+.dict-row:focus-within .dict-move {
+  opacity: 1;
+}
+@media (hover: none) {
+  .dict-move {
+    opacity: 1;
+  }
+}
+@media (max-width: 720px) {
+  .dict-move {
+    opacity: 1;
+  }
 }
 .dict-cover {
   flex: none;
